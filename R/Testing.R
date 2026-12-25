@@ -109,13 +109,18 @@ HitSequence <- function(returns_X, VaR_X) {
     return(Hit_X)
 }
 
+# x * log(y) with 0 * log(0) = 0
+XLogY <- function(x, y) {
+    if (x == 0) 0 else x * log(y)
+}
+
 Kupiec <- function(Hit, tau) {
     N = length(Hit)
     x = sum(Hit)
     rate = x/N
-    test = -2 * log(((1 - tau)^(N - x) * tau^x)/((1 - rate)^(N - x) * rate^x))
-    if (is.nan(test))
-        test = -2 * ((N - x) * log(1 - tau) + x * log(tau) - (N - x) * log(1 - rate) - x * log(rate))
+    # log-likelihoods: the likelihoods themselves underflow for long samples, and
+    # when only the numerator underflows the ratio is 0 and the test is Inf
+    test = -2 * (XLogY(N - x, 1 - tau) + XLogY(x, tau) - XLogY(N - x, 1 - rate) - XLogY(x, rate))
     # threshold = qchisq(alphaTest, df = 1)
     pvalue = 1 - pchisq(test, df = 1)
 
@@ -140,11 +145,8 @@ Christoffersen <- function(Hit, tau) {
     pi0 = n01/(n00 + n01)
     pi1 = n11/(n10 + n11)
     pi = (n01 + n11)/(n00 + n01 + n10 + n11)
-    LRind = -2 * log(((1 - pi)^(n00 + n10) * pi^(n01 + n11))/((1 - pi0)^n00 * pi0^n01 * (1 - pi1)^n10 *
-        pi1^n11))
-    if (is.nan(LRind))
-        LRind = -2 * ((n00 + n10) * log(1 - pi) + (n01 + n11) * log(pi) - n00 * log(1 - pi0) - n01 *
-            log(pi0) - n10 * log(1 - pi1) - n11 * log(pi1))
+    LRind = -2 * (XLogY(n00 + n10, 1 - pi) + XLogY(n01 + n11, pi) - XLogY(n00, 1 - pi0) -
+        XLogY(n01, pi0) - XLogY(n10, 1 - pi1) - XLogY(n11, pi1))
     LRpof = Kupiec(Hit, tau)["Test"]
     LRcc = LRpof + LRind
     pvalue = 1 - pchisq(LRcc, df = 2L)
